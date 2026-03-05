@@ -1,0 +1,125 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Costa Rica",
+        "name_en": "Costa Rica",
+        "continent": "North America"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-85.0, 11.0], [-83.0, 11.0], [-83.0, 8.0], [-85.0, 8.0], [-85.0, 11.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Brazil",
+        "name_en": "Brazil",
+        "continent": "South America"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-70.0, -10.0], [-40.0, -10.0], [-40.0, -30.0], [-70.0, -30.0], [-70.0, -10.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Australia",
+        "name_en": "Australia",
+        "continent": "Oceania"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[140.0, -10.0], [150.0, -10.0], [150.0, -40.0], [140.0, -40.0], [140.0, -10.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kenya",
+        "name_en": "Kenya",
+        "continent": "Africa"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.0, 5.0], [41.0, 5.0], [41.0, -5.0], [34.0, -5.0], [34.0, 5.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Indonesia",
+        "name_en": "Indonesia",
+        "continent": "Asia"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[95.0, 5.0], [140.0, 5.0], [140.0, -10.0], [95.0, -10.0], [95.0, 5.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Canada",
+        "name_en": "Canada",
+        "continent": "North America"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-140.0, 70.0], [-60.0, 70.0], [-60.0, 50.0], [-140.0, 50.0], [-140.0, 70.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Norway",
+        "name_en": "Norway",
+        "continent": "Europe"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[5.0, 70.0], [30.0, 70.0], [30.0, 58.0], [5.0, 58.0], [5.0, 70.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Chile",
+        "name_en": "Chile",
+        "continent": "South America"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-75.0, -20.0], [-65.0, -20.0], [-65.0, -55.0], [-75.0, -55.0], [-75.0, -20.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Japan",
+        "name_en": "Japan",
+        "continent": "Asia"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[130.0, 45.0], [145.0, 45.0], [145.0, 30.0], [130.0, 30.0], [130.0, 45.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "South Africa",
+        "name_en": "South Africa",
+        "continent": "Africa"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[16.0, -22.0], [32.0, -22.0], [32.0, -34.0], [16.0, -34.0], [16.0, -22.0]]]
+      }
+    }
+  ]
+}

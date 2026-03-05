@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>AI WebGIS Nature Explorer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        /* Spinner overlay */
+        #spinner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(3px);
+        }
+        
+        #spinner div {
+            width: 60px;
+            height: 60px;
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Info panel */
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            z-index: 10;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.2);
+            max-width: 350px;
+            border-left: 5px solid #3498db;
+            display: none;
+        }
+        
+        #info-panel h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 8px;
+            font-size: 18px;
+        }
+        
+        #info-panel p {
+            margin: 10px 0;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #555;
+        }
+        
+        #info-panel strong {
+            color: #2c3e50;
+        }
+        
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+            line-height: 1;
+        }
+        
+        .close-btn:hover {
+            color: #333;
+        }
+        
+        .instruction {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 12px 24px;
+            border-radius: 40px;
+            z-index: 10;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.2);
+            font-size: 16px;
+            font-weight: 500;
+            color: #2c3e50;
+            border: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .instruction i {
+            color: #3498db;
+            font-size: 20px;
+        }
+        
+        .error-toast {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #e74c3c;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            z-index: 1001;
+            display: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            max-width: 350px;
+            font-size: 14px;
+            border-left: 4px solid #c0392b;
+        }
+        
+        .sample-badge {
+            background: #f39c12;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-left: 8px;
+        }
+        
+        .footer-note {
+            position: absolute;
+            bottom: 10px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(255,255,255,0.8);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: #666;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <!-- Map container -->
+    <div id="map"></div>
+    
+    <!-- Info panel -->
+    <div id="info-panel">
+        <button class="close-btn" onclick="document.getElementById('info-panel').style.display='none'">×</button>
+        <h3 id="info-title">Nature Information</h3>
+        <div id="info-content"></div>
+    </div>
+    
+    <!-- Instruction -->
+    <div class="instruction">
+        <i>🌍</i> Click any country to explore its natural wonders
+    </div>
+    
+    <!-- Footer note -->
+    <div class="footer-note">
+        Powered by Gemini AI & OBIS
+    </div>
+    
+    <!-- Spinner -->
+    <div id="spinner"><div></div></div>
+    
+    <!-- Error toast -->
+    <div id="error-toast" class="error-toast"></div>
+    
+    <script>
+        // Your Gemini API Key
+        const GEMINI_API_KEY = "AIzaSyAvf3xGmLW41UKkI9eF44YA3vWER8MjZtc";
+        
+        // Initialize map
+        let map = L.map("map").setView([20, 0], 2);
+        
+        // Base map
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        // Spinner controls
+        function showSpinner() {
+            document.getElementById("spinner").style.display = "flex";
+        }
+        
+        function hideSpinner() {
+            document.getElementById("spinner").style.display = "none";
+        }
+        
+        // Show error message
+        function showError(message) {
+            const toast = document.getElementById("error-toast");
+            toast.textContent = "❌ " + message;
+            toast.style.display = "block";
+            setTimeout(() => {
+                toast.style.display = "none";
+            }, 5000);
+        }
+        
+        // Show info panel
+        function showInfo(title, content, isSample = false) {
+            document.getElementById("info-title").innerHTML = title + (isSample ? ' <span class="sample-badge">Sample</span>' : '');
+            document.getElementById("info-content").innerHTML = content;
+            document.getElementById("info-panel").style.display = "block";
+        }
+        
+        // Function to ask Gemini AI
+        async function askGemini(countryName) {
+            showSpinner();
+            
+            // Create prompt for Gemini
+            const prompt = `You are a nature expert. For the country "${countryName}", provide information about a famous natural area, national park, or ecosystem.
+
+Return ONLY a valid JSON object with exactly this structure (no markdown, no explanation, no backticks):
+{
+  "name": "Name of a specific well-known natural region or national park in ${countryName}",
+  "coordinates": [longitude, latitude],
+  "climate": "Brief climate description (1 sentence)",
+  "biome": "Main biome type(s)",
+  "wildlife": "2-3 iconic wildlife species",
+  "vegetation": "Main vegetation types",
+  "explanation": "Short reason why this is an iconic nature area"
+}
+
+Rules:
+- The coordinates MUST be a valid point INSIDE ${countryName}
+- Keep all text concise but informative
+- Return ONLY the JSON object, nothing else`;
+            
+            try {
+                console.log("🤖 Asking Gemini about:", countryName);
+                
+                // Call Gemini API
+                const response = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [{ text: prompt }]
+                            }]
+                        })
+                    }
+                );
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error("API Error Response:", errorText);
+                    throw new Error(`API error: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log("Gemini response:", data);
+                
+                // Extract text from response
+                let text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                
+                if (!text) {
+                    throw new Error("Empty response from Gemini");
+                }
+                
+                // Clean the text - remove markdown if present
+                text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+                
+                // Extract JSON safely
+                const start = text.indexOf("{");
+                const end = text.lastIndexOf("}");
+                
+                if (start === -1 || end === -1) {
+                    throw new Error("No JSON found in response");
+                }
+                
+                const jsonStr = text.slice(start, end + 1);
+                const natureData = JSON.parse(jsonStr);
+                
+                console.log("Parsed data:", natureData);
+                
+                // Validate coordinates
+                if (!natureData.coordinates || !Array.isArray(natureData.coordinates) || natureData.coordinates.length !== 2) {
+                    throw new Error("Invalid coordinates in response");
+                }
+                
+                // Show on map
+                showNatureLocation(natureData, countryName, false);
+                
+            } catch (error) {
+                console.error("Error with Gemini:", error);
+                showError(`Failed to get data: ${error.message}`);
+                
+                // Fallback: Use sample data
+                useFallbackData(countryName);
+                
+            } finally {
+                hideSpinner();
+            }
+        }
+        
+        // Show nature location on map
+        function showNatureLocation(data, countryName, isSample = false) {
+            const [lon, lat] = data.coordinates;
+            
+            // Create popup content
+            let popupContent = `
+                <div style="min-width: 280px; max-width: 300px;">
+                    <h3 style="margin:0 0 12px 0; color:#2c3e50; border-bottom:2px solid #3498db; padding-bottom:5px;">
+                        ${data.name}
+                        ${isSample ? '<span style="background:#f39c12; color:white; padding:2px 6px; border-radius:4px; font-size:10px; margin-left:8px;">Sample</span>' : ''}
+                    </h3>
+                    <p style="margin:8px 0;"><strong>🌤️ Climate:</strong> ${data.climate || 'Unknown'}</p>
+                    <p style="margin:8px 0;"><strong>🌿 Biome:</strong> ${data.biome || 'Unknown'}</p>
+                    <p style="margin:8px 0;"><strong>🦊 Wildlife:</strong> ${data.wildlife || 'Unknown'}</p>
+                    <p style="margin:8px 0;"><strong>🌲 Vegetation:</strong> ${data.vegetation || 'Unknown'}</p>
+                    <hr style="margin:12px 0; border:0; border-top:1px solid #eee;">
+                    <p style="margin:8px 0; font-style:italic; color:#555;">${data.explanation || 'An iconic natural area.'}</p>
+                    <p style="margin:8px 0 0 0; font-size:11px; color:#999;">📍 ${countryName} | ${lat.toFixed(2)}°, ${lon.toFixed(2)}°</p>
+                </div>
+            `;
+            
+            // Add marker
+            L.marker([lat, lon]).addTo(map)
+                .bindPopup(popupContent)
+                .openPopup();
+            
+            // Show info panel
+            let infoHtml = `
+                <p><strong>🌤️ Climate:</strong> ${data.climate}</p>
+                <p><strong>🌿 Biome:</strong> ${data.biome}</p>
+                <p><strong>🦊 Wildlife:</strong> ${data.wildlife}</p>
+                <p><strong>🌲 Vegetation:</strong> ${data.vegetation}</p>
+                <hr>
+                <p><em>${data.explanation}</em></p>
+                <p style="font-size:12px; color:#999; margin-top:15px;">📍 Coordinates: ${lat.toFixed(4)}°, ${lon.toFixed(4)}°</p>
+            `;
+            
+            showInfo(`🌍 ${data.name}`, infoHtml, isSample);
+            
+            // Center map
+            map.setView([lat, lon], 6);
+        }
+        
+        // Fallback data if API fails
+        function useFallbackData(countryName) {
+            const fallbackData = {
+                "Costa Rica": {
+                    name: "Monteverde Cloud Forest",
+                    coordinates: [-84.8, 10.3],
+                    climate: "Humid tropical, misty with year-round rainfall",
+                    biome: "Cloud forest, tropical rainforest",
+                    wildlife: "Resplendent quetzal, howler monkeys, sloths",
+                    vegetation: "Ancient oaks, bromeliads, orchids, ferns",
+                    explanation: "One of the world's most biodiverse cloud forests with unique ecosystem"
+                },
+                "Brazil": {
+                    name: "Amazon Rainforest",
+                    coordinates: [-60.0, -3.0],
+                    climate: "Tropical equatorial, hot and humid",
+                    biome: "Tropical rainforest",
+                    wildlife: "Jaguar, macaws, pink river dolphins, anacondas",
+                    vegetation: "Emergent trees, canopy layers, vines, epiphytes",
+                    explanation: "Largest rainforest on Earth, containing 10% of known species and producing 20% of Earth's oxygen"
+                },
+                "Australia": {
+                    name: "Great Barrier Reef",
+                    coordinates: [148.0, -18.0],
+                    climate: "Tropical to subtropical with warm waters year-round",
+                    biome: "Coral reef ecosystem",
+                    wildlife: "Sea turtles, clownfish, reef sharks, 400+ coral species, dugongs",
+                    vegetation: "Marine algae, seagrass meadows, coral polyps",
+                    explanation: "World's largest coral reef system visible from space, spanning 2,300 km"
+                },
+                "Kenya": {
+                    name: "Masai Mara National Reserve",
+                    coordinates: [35.0, -1.5],
+                    climate: "Warm temperate with distinct wet and dry seasons",
+                    biome: "Savanna grasslands",
+                    wildlife: "Lions, elephants, wildebeest, zebras, cheetahs, giraffes",
+                    vegetation: "Acacia trees, savanna grasses, riverine forests",
+                    explanation: "Site of the Great Migration where over 1.5 million wildebeest cross the Mara River"
+                },
+                "Indonesia": {
+                    name: "Komodo National Park",
+                    coordinates: [119.5, -8.5],
+                    climate: "Tropical monsoon with hot, dry conditions",
+                    biome: "Tropical dry forest, savanna, coral reef",
+                    wildlife: "Komodo dragons, manta rays, sea turtles, Timor deer",
+                    vegetation: "Lontar palms, mangroves, savanna grasses, tropical trees",
+                    explanation: "Home to the world's largest lizard and some of the richest marine biodiversity"
+                },
+                "Canada": {
+                    name: "Banff National Park",
+                    coordinates: [-116.0, 51.5],
+                    climate: "Alpine with cold winters and mild summers",
+                    biome: "Montane forest, alpine tundra, glacial",
+                    wildlife: "Grizzly bears, elk, wolves, bighorn sheep, moose",
+                    vegetation: "Lodgepole pine, spruce, fir, wildflowers, lichens",
+                    explanation: "Canada's oldest national park in the heart of the Rocky Mountains"
+                },
+                "Norway": {
+                    name: "Svalbard",
+                    coordinates: [18.0, 78.0],
+                    climate: "Arctic tundra, cold year-round with polar nights",
+                    biome: "Arctic tundra, glacial, marine",
+                    wildlife: "Polar bears, Arctic foxes, reindeer, walruses, seals",
+                    vegetation: "Mosses, lichens, hardy Arctic plants, dwarf shrubs",
+                    explanation: "One of the world's northernmost inhabited areas with unique Arctic ecosystem"
+                },
+                "Chile": {
+                    name: "Torres del Paine National Park",
+                    coordinates: [-73.0, -51.0],
+                    climate: "Subpolar oceanic with strong winds and variable weather",
+                    biome: "Patagonian steppe, Andean desert, subantarctic forest",
+                    wildlife: "Guanacos, Andean condors, pumas, foxes, flamingos",
+                    vegetation: "Coigüe, lenga, ñirre trees, cushion plants, tussock grass",
+                    explanation: "Dramatic granite peaks, glaciers, and turquoise lakes in Patagonia"
+                },
+                "Japan": {
+                    name: "Shiretoko Peninsula",
+                    coordinates: [145.0, 44.0],
+                    climate: "Cool temperate with sea ice in winter",
+                    biome: "Temperate forest, alpine, marine",
+                    wildlife: "Brown bears, Steller's sea eagles, foxes, deer, orcas",
+                    vegetation: "Mixed forests, alpine plants, coastal vegetation",
+                    explanation: "UNESCO World Heritage site with unique interaction of marine and terrestrial ecosystems"
+                },
+                "South Africa": {
+                    name: "Kruger National Park",
+                    coordinates: [31.5, -24.0],
+                    climate: "Subtropical with wet summers and dry winters",
+                    biome: "Savanna, bushveld, woodland",
+                    wildlife: "Big Five (lion, leopard, elephant, rhino, buffalo), 500+ bird species",
+                    vegetation: "Baobabs, acacias, marula trees, grasslands, mopane shrubs",
+                    explanation: "One of Africa's largest game reserves with incredible biodiversity"
+                }
+            };
+            
+            // Try to match country name
+            let data = null;
+            for (let [key, value] of Object.entries(fallbackData)) {
+                if (countryName.toLowerCase().includes(key.toLowerCase()) || 
+                    key.toLowerCase().includes(countryName.toLowerCase())) {
+                    data = value;
+                    break;
+                }
+            }
+            
+            if (data) {
+                showNatureLocation(data, countryName, true);
+            } else {
+                // Generic fallback
+                const genericData = {
+                    name: `${countryName} Natural Area`,
+                    coordinates: [0, 0],
+                    climate: "Temperate with seasonal variations",
+                    biome: "Mixed ecosystem",
+                    wildlife: "Diverse native species",
+                    vegetation: "Native plants and forests",
+                    explanation: `A beautiful natural area in ${countryName} with unique ecological characteristics.`
+                };
+                showNatureLocation(genericData, countryName, true);
+            }
+        }
+        
+        // Load countries and add click handlers
+        fetch("countries.geojson")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log("✅ Countries loaded:", data.features.length);
+                
+                L.geoJSON(data, {
+                    style: { 
+                        color: "#2c3e50", 
+                        weight: 1.5, 
+                        fillColor: "#3498db",
+                        fillOpacity: 0.15,
+                        opacity: 0.7
+                    },
+                    onEachFeature: function (feature, layer) {
+                        // Get country name from various possible property names
+                        const name = feature.properties.name_en || 
+                                    feature.properties.name || 
+                                    feature.properties.admin ||
+                                    "Unknown";
+                        
+                        if (name && name !== "Unknown") {
+                            layer.on("click", () => {
+                                console.log("Clicked:", name);
+                                askGemini(name);
+                            });
+                            
+                            // Add hover effect
+                            layer.on("mouseover", function() {
+                                this.setStyle({ fillOpacity: 0.3, weight: 2, color: "#2980b9" });
+                            });
+                            
+                            layer.on("mouseout", function() {
+                                this.setStyle({ fillOpacity: 0.15, weight: 1.5, color: "#2c3e50" });
+                            });
+                            
+                            // Add tooltip with country name
+                            layer.bindTooltip(name, { sticky: true });
+                        }
+                    }
+                }).addTo(map);
+                
+                // Add welcome message
+                setTimeout(() => {
+                    L.popup()
+                        .setLatLng([20, 20])
+                        .setContent("🌍 <b>Click any country</b><br>Learn about its natural wonders!")
+                        .openOn(map);
+                }, 500);
+            })
+            .catch(error => {
+                console.error("❌ Error loading countries:", error);
+                showError("Failed to load country boundaries");
+                
+                // Add manual markers for testing if GeoJSON fails
+                L.marker([10.3, -84.8]).addTo(map)
+                    .bindPopup("Costa Rica - Monteverde Cloud Forest")
+                    .openPopup();
+            });
+        
+        // Add click handler for debugging
+        map.on('click', function(e) {
+            console.log("Map clicked at:", e.latlng);
+        });
+    </script>
+</body>
+</html>
